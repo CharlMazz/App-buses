@@ -33,18 +33,110 @@ import type {
 
 const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '';
 
+const VALID_SCREENS = new Set<ScreenId>([
+  'rutas',
+  'billetera',
+  'qr',
+  'conductor',
+  'operador',
+]);
+
+function normalizeScreenCandidate(raw: string | null | undefined): ScreenId | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/^#\/?|^\/+|\/+$/g, '').trim().toLowerCase();
+  if (cleaned === 'operator') return 'operador';
+  if (cleaned === 'driver') return 'conductor';
+  if (cleaned === 'wallet') return 'billetera';
+  if (cleaned === 'routes') return 'rutas';
+  return VALID_SCREENS.has(cleaned as ScreenId) ? (cleaned as ScreenId) : null;
+}
+
 function getInitialScreen(): ScreenId {
-  const raw = window.location.hash.replace('#', '');
-  if (
-    raw === 'rutas' ||
-    raw === 'billetera' ||
-    raw === 'qr' ||
-    raw === 'conductor' ||
-    raw === 'operador'
-  ) {
-    return raw;
-  }
+  const fromHash = normalizeScreenCandidate(window.location.hash);
+  if (fromHash) return fromHash;
+
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = normalizeScreenCandidate(
+    params.get('vista') ?? params.get('screen') ?? params.get('role') ?? params.get('view')
+  );
+  if (fromQuery) return fromQuery;
+
+  const pathFirstSegment = window.location.pathname.split('/').filter(Boolean)[0];
+  const fromPath = normalizeScreenCandidate(pathFirstSegment);
+  if (fromPath) return fromPath;
+
   return 'rutas';
+}
+
+interface ScreenErrorBoundaryProps {
+  screen: ScreenId;
+  onResetToPassenger: () => void;
+  children: React.ReactNode;
+}
+
+interface ScreenErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+class ScreenErrorBoundary extends React.Component<
+  ScreenErrorBoundaryProps,
+  ScreenErrorBoundaryState
+> {
+  constructor(props: ScreenErrorBoundaryProps) {
+    super(props);
+    this.state = {hasError: false, errorMessage: ''};
+  }
+
+  static getDerivedStateFromError(error: Error): ScreenErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Error inesperado al renderizar la vista.',
+    };
+  }
+
+  componentDidUpdate(prevProps: ScreenErrorBoundaryProps) {
+    if (prevProps.screen !== this.props.screen && this.state.hasError) {
+      this.setState({hasError: false, errorMessage: ''});
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full h-full flex items-center justify-center bg-slate-950 text-slate-100 p-6">
+          <div className="max-w-md w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4 text-center shadow-2xl">
+            <h2 className="font-headline text-lg font-bold text-white">
+              No se pudo cargar esta vista
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Ocurrió un problema temporal al mostrar la pantalla ({this.state.errorMessage}).
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => this.setState({hasError: false, errorMessage: ''})}
+                className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Reintentar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({hasError: false, errorMessage: ''});
+                  this.props.onResetToPassenger();
+                }}
+                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Ir a Pasajero
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
@@ -100,12 +192,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => {
-      const next = getInitialScreen();
-      setScreen(next);
+    const syncScreenFromUrl = () => {
+      setScreen(getInitialScreen());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncScreenFromUrl);
+    window.addEventListener('popstate', syncScreenFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncScreenFromUrl);
+      window.removeEventListener('popstate', syncScreenFromUrl);
+    };
   }, []);
 
   useEffect(() => {
@@ -129,7 +224,9 @@ export default function App() {
 
   const navigateTo = useCallback((next: ScreenId) => {
     setScreen(next);
-    if (window.location.hash !== `#${next}`) {
+    if (window.location.pathname !== '/' || window.location.search !== '') {
+      window.history.pushState(null, '', `/#${next}`);
+    } else if (window.location.hash !== `#${next}`) {
       window.location.hash = next;
     }
   }, []);
@@ -292,56 +389,61 @@ export default function App() {
         {/* Responsive Full-Viewport App Stage */}
         <main className="flex-1 min-h-0 flex justify-center overflow-hidden">
           <div className="w-full h-full overflow-hidden bg-white">
-            {screen === 'rutas' && (
-              <PassengerRoutesScreen
-                balance={balance}
-                userPosition={userPosition}
-                tripPlanner={tripPlanner}
-                pendingMapFocus={pendingMapFocus}
-                onClearPendingMapFocus={() => setPendingMapFocus(null)}
-                onUpdateUserPosition={setUserPosition}
-                onBuyRouteTicket={handleBuyRouteTicket}
-                onNavigate={navigateTo}
-              />
-            )}
-            {screen === 'billetera' && (
-              <PassengerWalletScreen
-                balance={balance}
-                transactions={transactions}
-                tripPlanner={tripPlanner}
-                onTopUp={handleTopUp}
-                onNavigate={navigateTo}
-              />
-            )}
-            {screen === 'qr' && (
-              <PassengerQrScreen
-                balance={balance}
-                tripPlanner={tripPlanner}
-                selectedTicketRoute={selectedTicketRoute}
-                onClearTicketRoute={() => setSelectedTicketRoute(null)}
-                onPurchaseTicket={handlePurchaseTicket}
-                onNavigate={navigateTo}
-              />
-            )}
-            {screen === 'conductor' && (
-              <DriverCockpitScreen
-                balance={balance}
-                extraPax={extraPax}
-                incomingBroadcast={incomingBroadcast}
-                onSimulateBoarding={handleSimulateBoarding}
-                onPanicAlert={handlePanicAlert}
-                onNavigate={navigateTo}
-              />
-            )}
-            {screen === 'operador' && (
-              <OperatorDashboardScreen
-                balance={balance}
-                extraPax={extraPax}
-                incidents={incidents}
-                onBroadcast={handleBroadcast}
-                onNavigate={navigateTo}
-              />
-            )}
+            <ScreenErrorBoundary
+              screen={screen}
+              onResetToPassenger={() => navigateTo('rutas')}
+            >
+              {screen === 'rutas' && (
+                <PassengerRoutesScreen
+                  balance={balance}
+                  userPosition={userPosition}
+                  tripPlanner={tripPlanner}
+                  pendingMapFocus={pendingMapFocus}
+                  onClearPendingMapFocus={() => setPendingMapFocus(null)}
+                  onUpdateUserPosition={setUserPosition}
+                  onBuyRouteTicket={handleBuyRouteTicket}
+                  onNavigate={navigateTo}
+                />
+              )}
+              {screen === 'billetera' && (
+                <PassengerWalletScreen
+                  balance={balance}
+                  transactions={transactions}
+                  tripPlanner={tripPlanner}
+                  onTopUp={handleTopUp}
+                  onNavigate={navigateTo}
+                />
+              )}
+              {screen === 'qr' && (
+                <PassengerQrScreen
+                  balance={balance}
+                  tripPlanner={tripPlanner}
+                  selectedTicketRoute={selectedTicketRoute}
+                  onClearTicketRoute={() => setSelectedTicketRoute(null)}
+                  onPurchaseTicket={handlePurchaseTicket}
+                  onNavigate={navigateTo}
+                />
+              )}
+              {screen === 'conductor' && (
+                <DriverCockpitScreen
+                  balance={balance}
+                  extraPax={extraPax}
+                  incomingBroadcast={incomingBroadcast}
+                  onSimulateBoarding={handleSimulateBoarding}
+                  onPanicAlert={handlePanicAlert}
+                  onNavigate={navigateTo}
+                />
+              )}
+              {screen === 'operador' && (
+                <OperatorDashboardScreen
+                  balance={balance}
+                  extraPax={extraPax}
+                  incidents={incidents}
+                  onBroadcast={handleBroadcast}
+                  onNavigate={navigateTo}
+                />
+              )}
+            </ScreenErrorBoundary>
           </div>
         </main>
 

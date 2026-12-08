@@ -345,17 +345,21 @@ export function EfficiencyReport({extraPax, onActionFeedback}: EfficiencyReportP
       const pathNode = path.node() as SVGPathElement | null;
       if (!prefersReducedMotion && pathNode && typeof pathNode.getTotalLength === 'function') {
         const totalLength = pathNode.getTotalLength();
-        if (totalLength > 0) {
+        if (totalLength > 0 && typeof pathNode.animate === 'function') {
           path
             .attr('stroke-dasharray', `${totalLength} ${totalLength}`)
-            .attr('stroke-dashoffset', totalLength)
-            .transition()
-            .duration(420)
-            .ease(d3.easeCubicOut)
-            .attr('stroke-dashoffset', 0)
-            .on('end', () => {
-              path.attr('stroke-dasharray', null);
-            });
+            .attr('stroke-dashoffset', totalLength);
+          const anim = pathNode.animate(
+            [{strokeDashoffset: totalLength}, {strokeDashoffset: 0}],
+            {duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards'}
+          );
+          anim.onfinish = () => {
+            path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null);
+            anim.cancel();
+          };
+          anim.oncancel = () => {
+            path.attr('stroke-dasharray', null).attr('stroke-dashoffset', null);
+          };
         }
       }
 
