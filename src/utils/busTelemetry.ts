@@ -307,7 +307,7 @@ export function buildSelectedBusDetails(params: {
       routeCode: card.code,
       routeName: card.name,
       company: 'Transmetro',
-      unitLabel: card.busId,
+      unitLabel: card.busId.replace(/^Bus\s*#?/i, '').replace(/-/g, '').trim(),
       plate: buildPlate(hashSeed(card.busId), true),
       directionLabel: isT01 ? 'Troncal Cra 46' : 'Alimentador Calle 70',
       position,
@@ -359,7 +359,7 @@ export function buildSelectedBusDetails(params: {
     precomputedEta = entry?.liveEta ?? null;
     key = `bus-${route.id}`;
     seedKey = key;
-    unitLabel = `Unidad #${(hashSeed(route.id) % 5) + 1}`;
+    unitLabel = `B${10 + (hashSeed(route.id) % 89)}`;
     directionLabel = route.returnPath.length >= 2 ? 'Ida + Vuelta' : 'Recorrido oficial';
     directionKey = 'ida';
     activePath = route.path;
@@ -370,7 +370,7 @@ export function buildSelectedBusDetails(params: {
     position = fleetBus?.position ?? route.center;
     key = target.busId;
     seedKey = `${route.id}-${target.unitNumber}`;
-    unitLabel = `Bus #${target.unitNumber} de ${target.totalUnits}`;
+    unitLabel = `Bus #${target.unitNumber}`;
     directionKey = target.direction;
     directionLabel =
       target.direction === 'regreso'

@@ -16,6 +16,7 @@ import {formatCOP} from '../data/barranquillaTransit';
 import {
   aggregateRouteStats,
   buildRouteAdministrationCsv,
+  formatShortBusId,
   getAdminRoutes,
   type AdminRouteBus,
   type AdminRouteCategory,
@@ -25,6 +26,8 @@ import {
 
 interface RouteAdministrationPanelProps {
   extraPax: number;
+  focusBusRequest?: {routeCode: string; busId: string; nonce: number} | null;
+  onInspectBus?: (busId: string) => void;
   onBroadcast?: (message: string) => void;
   onActionFeedback?: (message: string) => void;
 }
@@ -65,12 +68,21 @@ function getPeakStatusStyle(status: PassengerPeakRecord['status']): {
 
 export function RouteAdministrationPanel({
   extraPax,
+  focusBusRequest,
+  onInspectBus,
   onBroadcast,
   onActionFeedback,
 }: RouteAdministrationPanelProps) {
   const [categoryFilter, setCategoryFilter] = useState<RouteCategoryFilter>('all');
   const [selectedRouteId, setSelectedRouteId] = useState<string>('T-01');
   const [selectedBusId, setSelectedBusId] = useState<string>('B-304');
+  const [busSearch, setBusSearch] = useState('');
+  const [busStatusFilter, setBusStatusFilter] = useState<
+    'all' | AdminRouteBus['statusLabel']
+  >('all');
+  const [busLoadFilter, setBusLoadFilter] = useState<'all' | 'peak' | 'critical' | 'normal'>(
+    'all'
+  );
   const [peakOverrides, setPeakOverrides] = useState<
     Record<string, Partial<PassengerPeakRecord>>
   >({});
@@ -100,6 +112,13 @@ export function RouteAdministrationPanel({
   }, [filteredRoutes, selectedRouteId, routes]);
 
   useEffect(() => {
+    if (!focusBusRequest) return;
+    setCategoryFilter('all');
+    setSelectedRouteId(focusBusRequest.routeCode);
+    setSelectedBusId(focusBusRequest.busId);
+  }, [focusBusRequest]);
+
+  useEffect(() => {
     if (!selectedRoute.buses.some((b) => b.id === selectedBusId)) {
       if (selectedRoute.buses[0]) {
         setSelectedBusId(selectedRoute.buses[0].id);
@@ -113,6 +132,33 @@ export function RouteAdministrationPanel({
       selectedRoute.buses[0]
     );
   }, [selectedRoute, selectedBusId]);
+
+  const filteredRouteBuses = useMemo(() => {
+    const q = busSearch.trim().toLowerCase();
+    return selectedRoute.buses.filter((bus) => {
+      if (busStatusFilter !== 'all' && bus.statusLabel !== busStatusFilter) return false;
+      const occPct = Math.round((bus.currentPassengers / bus.totalCapacity) * 100);
+      if (busLoadFilter === 'peak' && !bus.hasActivePeak) return false;
+      if (busLoadFilter === 'critical' && occPct < 85) return false;
+      if (busLoadFilter === 'normal' && occPct >= 85) return false;
+      if (!q) return true;
+      return (
+        bus.id.toLowerCase().includes(q) ||
+        bus.plate.toLowerCase().includes(q) ||
+        bus.driver.toLowerCase().includes(q) ||
+        bus.currentStop.toLowerCase().includes(q)
+      );
+    });
+  }, [selectedRoute.buses, busSearch, busStatusFilter, busLoadFilter]);
+
+  const hasBusFilters =
+    busSearch.trim().length > 0 || busStatusFilter !== 'all' || busLoadFilter !== 'all';
+
+  const resetBusFilters = () => {
+    setBusSearch('');
+    setBusStatusFilter('all');
+    setBusLoadFilter('all');
+  };
 
   const routeStats = useMemo(() => aggregateRouteStats(selectedRoute), [selectedRoute]);
 
@@ -286,13 +332,11 @@ export function RouteAdministrationPanel({
                 />
               </div>
               <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
-                <span>
-                  {route.completedTripsToday}/{route.scheduledTripsToday} viajes
-                </span>
+                <span>{route.buses.length} buses</span>
                 <span className={stats.activePeaksCount > 0 ? 'text-rose-400 font-semibold' : ''}>
                   {stats.activePeaksCount > 0
                     ? `${stats.activePeaksCount} pico activo`
-                    : `${route.buses.length} buses`}
+                    : `${route.completedTripsToday}/${route.scheduledTripsToday} viajes`}
                 </span>
               </div>
             </button>
@@ -411,13 +455,17 @@ export function RouteAdministrationPanel({
 
       {/* Bus-by-Bus Breakdown Table */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div>
             <h3 className="font-headline text-sm font-bold text-white">
               Desglose por Bus · Ruta {selectedRoute.code} ({selectedRoute.name})
             </h3>
-            <p className="text-xs text-slate-400">
-              Selecciona una unidad para inspeccionar su trazabilidad parada por parada.
+            <p className="text-xs text-slate-400 tabular-nums">
+              Mostrando{' '}
+              <span data-testid="admin-route-bus-visible-count" className="text-teal-300 font-semibold">
+                {filteredRouteBuses.length}
+              </span>{' '}
+              de {selectedRoute.buses.length} buses asignados · Selecciona una unidad para ver su trazabilidad.
             </p>
           </div>
           <span className="font-mono text-[11px] text-slate-400">
@@ -425,9 +473,77 @@ export function RouteAdministrationPanel({
           </span>
         </div>
 
-        <div className="overflow-x-auto border border-slate-800 rounded-md">
+        {/* Route-Bus Filter Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            data-testid="admin-bus-search-input"
+            value={busSearch}
+            onChange={(e) => setBusSearch(e.target.value)}
+            placeholder="Buscar unidad, placa, conductor o paradero..."
+            className="px-3 py-1.5 rounded-md bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-teal-500 min-w-[230px]"
+          />
+          <select
+            aria-label="Filtrar buses de la ruta por estado"
+            data-testid="admin-bus-status-filter"
+            value={busStatusFilter}
+            onChange={(e) =>
+              setBusStatusFilter(e.target.value as 'all' | AdminRouteBus['statusLabel'])
+            }
+            className="px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-slate-200"
+          >
+            <option value="all">Estado: Todos</option>
+            <option value="En ruta">En ruta</option>
+            <option value="Demora leve">Demora leve</option>
+            <option value="Refuerzo activo">Refuerzo activo</option>
+            <option value="Finalizando">Finalizando</option>
+          </select>
+          <select
+            aria-label="Filtrar buses de la ruta por ocupación o pico"
+            data-testid="admin-bus-load-filter"
+            value={busLoadFilter}
+            onChange={(e) =>
+              setBusLoadFilter(e.target.value as 'all' | 'peak' | 'critical' | 'normal')
+            }
+            className="px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-slate-200"
+          >
+            <option value="all">Aforo / Pico: Todos</option>
+            <option value="peak">Con pico activo</option>
+            <option value="critical">Crítico (≥85%)</option>
+            <option value="normal">Normal (&lt;85%)</option>
+          </select>
+          {hasBusFilters && (
+            <button
+              type="button"
+              data-testid="admin-bus-reset-filters"
+              onClick={resetBusFilters}
+              className="px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-teal-300 font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+
+        {filteredRouteBuses.length === 0 ? (
+          <div
+            data-testid="admin-bus-empty-state"
+            className="py-8 px-4 rounded-md border border-dashed border-slate-800 bg-slate-900/40 text-center space-y-2"
+          >
+            <p className="text-sm font-medium text-slate-200">
+              Ningún bus de la ruta {selectedRoute.code} coincide con los filtros.
+            </p>
+            <button
+              type="button"
+              onClick={resetBusFilters}
+              className="px-3.5 py-1.5 rounded bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold cursor-pointer"
+            >
+              Restablecer filtros
+            </button>
+          </div>
+        ) : (
+        <div className="overflow-x-auto max-h-[460px] overflow-y-auto border border-slate-800 rounded-md">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900 text-slate-400 font-mono text-[11px] border-b border-slate-800">
+            <thead className="bg-slate-900 text-slate-400 font-mono text-[11px] border-b border-slate-800 sticky top-0 z-10">
               <tr>
                 <th className="py-2.5 px-3">Bus / Conductor</th>
                 <th className="py-2.5 px-3">Completado</th>
@@ -439,7 +555,7 @@ export function RouteAdministrationPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 font-mono text-[11px] text-slate-300">
-              {selectedRoute.buses.map((bus) => {
+              {filteredRouteBuses.map((bus) => {
                 const isSelectedBus = bus.id === selectedBus.id;
                 const occPct = Math.round((bus.currentPassengers / bus.totalCapacity) * 100);
                 const occStatus = getOccupancyStatus(occPct);
@@ -462,7 +578,7 @@ export function RouteAdministrationPanel({
                         />
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-white">#{bus.id}</span>
+                            <span className="font-bold text-white">{formatShortBusId(bus.id)}</span>
                             <span className="text-slate-500">· {bus.plate}</span>
                           </div>
                           <p className="font-sans text-slate-300 mt-0.5">{bus.driver}</p>
@@ -554,6 +670,7 @@ export function RouteAdministrationPanel({
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {/* Bus-Specific Route Traceability + Passenger Peaks Traceability */}
@@ -567,35 +684,62 @@ export function RouteAdministrationPanel({
             <div>
               <h3 className="font-headline text-sm font-bold text-white flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-teal-400" />
-                <span>Trazabilidad de Ruta · Unidad #{selectedBus.id}</span>
+                <span>Trazabilidad · {formatShortBusId(selectedBus.id)}</span>
               </h3>
               <p className="text-xs text-slate-400">
-                Conductor: {selectedBus.driver} · Avance {selectedBus.completionPct}% · Sincronización {selectedBus.lastSync}
+                Conductor: {selectedBus.driver} · Avance {selectedBus.completionPct}% · Sync {selectedBus.lastSync}
               </p>
             </div>
 
-            <div
-              role="group"
-              aria-label="Cambiar bus para ver trazabilidad"
-              className="flex flex-wrap items-center gap-1"
-            >
-              {selectedRoute.buses.map((bus) => {
-                const active = bus.id === selectedBus.id;
-                return (
-                  <button
-                    key={bus.id}
-                    type="button"
-                    onClick={() => setSelectedBusId(bus.id)}
-                    className={`px-2.5 py-1 rounded text-xs font-mono font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    #{bus.id} ({bus.completionPct}%)
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                aria-label="Seleccionar bus para ver trazabilidad"
+                data-testid="traceability-bus-select"
+                value={selectedBus.id}
+                onChange={(e) => setSelectedBusId(e.target.value)}
+                className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs font-mono text-white"
+              >
+                {selectedRoute.buses.map((bus) => (
+                  <option key={bus.id} value={bus.id}>
+                    {formatShortBusId(bus.id)} · {bus.completionPct}% · {bus.statusLabel}
+                  </option>
+                ))}
+              </select>
+              {onInspectBus && (
+                <button
+                  type="button"
+                  onClick={() => onInspectBus(selectedBus.id)}
+                  className="px-2.5 py-1.5 rounded bg-teal-950/80 hover:bg-teal-900 border border-teal-600/60 text-xs font-medium text-teal-300 whitespace-nowrap cursor-pointer"
+                >
+                  Ver ficha
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Bus anterior"
+                onClick={() => {
+                  const idx = selectedRoute.buses.findIndex((b) => b.id === selectedBus.id);
+                  const prevIdx =
+                    idx <= 0 ? selectedRoute.buses.length - 1 : idx - 1;
+                  setSelectedBusId(selectedRoute.buses[prevIdx].id);
+                }}
+                className="px-2 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 cursor-pointer"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                aria-label="Siguiente bus"
+                onClick={() => {
+                  const idx = selectedRoute.buses.findIndex((b) => b.id === selectedBus.id);
+                  const nextIdx =
+                    idx >= selectedRoute.buses.length - 1 ? 0 : idx + 1;
+                  setSelectedBusId(selectedRoute.buses[nextIdx].id);
+                }}
+                className="px-2 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 cursor-pointer"
+              >
+                ›
+              </button>
             </div>
           </div>
 
@@ -692,7 +836,7 @@ export function RouteAdministrationPanel({
           {/* Bus Traceability Event Log */}
           <div className="space-y-2">
             <p className="text-[11px] font-mono text-slate-400 uppercase tracking-wide">
-              Bitácora operativa de trazabilidad · #{selectedBus.id}
+              Bitácora operativa · {formatShortBusId(selectedBus.id)}
             </p>
             <div className="space-y-2">
               {selectedBus.traceEvents.map((ev) => (
@@ -759,7 +903,7 @@ export function RouteAdministrationPanel({
                             peak.severity === 'crítico' ? 'text-rose-400' : 'text-amber-400'
                           }`}
                         />
-                        <span className="font-bold text-white">Bus #{peak.busId}</span>
+                        <span className="font-bold text-white">Bus {formatShortBusId(peak.busId)}</span>
                         <span className="text-slate-400">· {peak.timeWindow}</span>
                       </div>
                       <p className="text-xs font-semibold text-slate-100">

@@ -42,9 +42,9 @@ export const TRANSIT_STATIONS: TransitStation[] = [
     position: {lat: 10.9939, lng: -74.8069},
     isPrimary: true,
     arrivals: [
-      {route: 'T-01', label: 'T-01 Troncal', minutes: 2, busId: 'Bus #B-304', category: 'troncal'},
-      {route: 'T-02', label: 'T-02 Retorno', minutes: 8, busId: 'Bus #B-108', category: 'troncal'},
-      {route: 'A-12', label: 'A-12 Bosque', minutes: 6, busId: 'Bus #B-118', category: 'alimentador'},
+      {route: 'T-01', label: 'T-01 Troncal', minutes: 2, busId: 'B304', category: 'troncal'},
+      {route: 'T-02', label: 'T-02 Retorno', minutes: 8, busId: 'B108', category: 'troncal'},
+      {route: 'A-12', label: 'A-12 Bosque', minutes: 6, busId: 'B118', category: 'alimentador'},
     ],
   },
   {
@@ -54,8 +54,8 @@ export const TRANSIT_STATIONS: TransitStation[] = [
     position: {lat: 10.9922, lng: -74.8056},
     isPrimary: false,
     arrivals: [
-      {route: 'T-01', label: 'T-01 Troncal', minutes: 4, busId: 'Bus #B-304', category: 'troncal'},
-      {route: 'A-12', label: 'A-12 Alimentador', minutes: 5, busId: 'Bus #B-118', category: 'alimentador'},
+      {route: 'T-01', label: 'T-01 Troncal', minutes: 4, busId: 'B304', category: 'troncal'},
+      {route: 'A-12', label: 'A-12 Alimentador', minutes: 5, busId: 'B118', category: 'alimentador'},
     ],
   },
   {
@@ -65,8 +65,8 @@ export const TRANSIT_STATIONS: TransitStation[] = [
     position: {lat: 10.9889, lng: -74.7945},
     isPrimary: false,
     arrivals: [
-      {route: 'T-01', label: 'T-01 Troncal', minutes: 7, busId: 'Bus #B-304', category: 'troncal'},
-      {route: 'E-03', label: 'E-03 Expreso', minutes: 3, busId: 'Bus #B-205', category: 'expreso'},
+      {route: 'T-01', label: 'T-01 Troncal', minutes: 7, busId: 'B304', category: 'troncal'},
+      {route: 'E-03', label: 'E-03 Expreso', minutes: 3, busId: 'B205', category: 'expreso'},
     ],
   },
 ];
@@ -143,7 +143,7 @@ export const INITIAL_ROUTE_CARDS: RouteCardItem[] = [
     code: 'T-01',
     category: 'troncal',
     name: 'Portal Norte a Paseo Bolívar',
-    busId: 'Bus #B-304',
+    busId: 'B304',
     corridor: 'Cra 46',
     etaMinutes: 2,
     nextMinutes: 9,
@@ -155,7 +155,7 @@ export const INITIAL_ROUTE_CARDS: RouteCardItem[] = [
     code: 'A-12',
     category: 'alimentador',
     name: 'Circunvalar a Retorno',
-    busId: 'Bus #B-118',
+    busId: 'B118',
     corridor: 'Calle 70',
     etaMinutes: 6,
     nextMinutes: 14,
@@ -201,10 +201,10 @@ export const INITIAL_FLEET_BUSES: FleetBus[] = [
     paxCurrent: 69,
     paxMax: 80,
     revenueCop: 1829000,
-    status: 'Demora +6 min',
+    status: 'Demora +6m',
     hasDelay: true,
     position: {lat: 10.9985, lng: -74.7975},
-    etaLabel: '+6m Retraso',
+    etaLabel: '+6m',
   },
 ];
 
@@ -213,7 +213,7 @@ export const INITIAL_TRANSACTIONS: WalletTransaction[] = [
     id: 'tx-1',
     type: 'trip',
     title: 'Ruta T-01 • Est. La Catorce',
-    subtitle: 'Hoy, 10:14 AM • QR Bus #B-304',
+    subtitle: 'Hoy, 10:14 AM • QR B304',
     amountCop: -3100,
   },
   {
@@ -245,7 +245,7 @@ export const INITIAL_INCIDENTS: OperationalIncident[] = [
   {
     id: 'inc-2',
     severity: 'info',
-    title: 'Validador Offline • Bus #B-142',
+    title: 'Validador Offline • B142',
     timeAgo: 'Hace 18 min',
     description:
       'Vehículo opera en contingencia fuera de línea. 14 transacciones en cola sincronizadas localmente.',

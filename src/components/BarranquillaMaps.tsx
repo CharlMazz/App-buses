@@ -19,6 +19,7 @@ import {
   TRANSIT_STATIONS,
   USER_GPS_POSITION,
 } from '../data/barranquillaTransit';
+import {formatShortBusId} from '../data/routeAdministrationData';
 import type {CompanyRouteItem} from '../data/busRoutesCatalog';
 import {fetchPlaceDetailsById} from '../hooks/useAutocompleteSuggestions';
 import type {RouteFleetBusMarker} from '../utils/routeFleetSimulator';
@@ -793,11 +794,70 @@ function CameraController({
   return null;
 }
 
-function MapStatusOverlay({theme = 'light'}: {theme?: 'light' | 'dark'}) {
+function MapStatusOverlay({
+  theme = 'light',
+  fallbackBuses,
+  selectedBusId,
+  onInspectBus,
+}: {
+  theme?: 'light' | 'dark';
+  fallbackBuses?: FleetBus[];
+  selectedBusId?: string | null;
+  onInspectBus?: (bus: FleetBus) => void;
+}) {
   const isLoaded = useApiIsLoaded();
   const status = useApiLoadingStatus();
 
   if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
+    if (theme === 'dark' && fallbackBuses && onInspectBus) {
+      return (
+        <div className="absolute inset-0 z-10 flex flex-col bg-slate-900/95 text-slate-200 p-4 overflow-y-auto">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800 shrink-0">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <p className="font-headline text-xs font-bold text-white">
+                Mapa base sin conexión · Flota interactiva ({fallbackBuses.length} buses)
+              </p>
+            </div>
+            <span className="font-mono text-[10.5px] text-teal-300">
+              Clic en cualquier bus para ver su info
+            </span>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-1.5 pt-3">
+            {fallbackBuses.map((bus) => {
+              const shortId = formatShortBusId(bus.id);
+              const isSelected = selectedBusId === bus.id;
+              const badgeColor =
+                bus.category === 'troncal'
+                  ? 'bg-[#2563EB]'
+                  : bus.category === 'alimentador'
+                  ? 'bg-[#16A34A]'
+                  : 'bg-[#DC2626]';
+              return (
+                <button
+                  key={bus.id}
+                  type="button"
+                  data-testid={`fleet-fallback-bus-${bus.id}`}
+                  onClick={() => onInspectBus(bus)}
+                  className={`px-2 py-1.5 rounded-md border text-left font-mono text-[11px] flex items-center justify-between gap-1 cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'bg-teal-950 border-teal-400 text-white'
+                      : 'bg-slate-950 border-slate-800 hover:border-teal-500 text-slate-200'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${badgeColor}`} />
+                    <span className="font-bold truncate">{shortId}</span>
+                  </span>
+                  <span className="text-[10px] text-slate-400 shrink-0">{bus.routeCode}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         className={`absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center ${
@@ -1045,12 +1105,16 @@ export function BarranquillaPassengerMap({
             onClick={() => {
               if (!isDraggingRef.current) onSelectBus('T-01');
             }}
-            title="Bus #B-304 · Troncal T-01 (2 min)"
+            title="B304 · T-01 (2m)"
           >
             <button
               type="button"
               data-bus-marker="T-01"
-              aria-label="Bus B-304 ruta T-01, llega en 2 minutos"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isDraggingRef.current) onSelectBus('T-01');
+              }}
+              aria-label="Bus B304 ruta T-01, llega en 2 minutos"
               className={`px-2 py-1 rounded-full text-white shadow-lg border-2 flex items-center gap-1 cursor-pointer hover:scale-105 transition-transform focus:outline-none ${
                 selectedBusKey === 'T-01'
                   ? 'bg-[#0D9488] border-white ring-2 ring-[#0D9488]/40 scale-110'
@@ -1075,12 +1139,16 @@ export function BarranquillaPassengerMap({
             onClick={() => {
               if (!isDraggingRef.current) onSelectBus('A-12');
             }}
-            title="Bus #B-118 · Alimentador A-12 (6 min)"
+            title="B118 · A-12 (6m)"
           >
             <button
               type="button"
               data-bus-marker="A-12"
-              aria-label="Bus B-118 ruta A-12, llega en 6 minutos"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!isDraggingRef.current) onSelectBus('A-12');
+              }}
+              aria-label="Bus B118 ruta A-12, llega en 6 minutos"
               className={`px-2 py-1 rounded-full text-white shadow-md border-2 flex items-center gap-1 cursor-pointer hover:scale-105 transition-transform focus:outline-none ${
                 selectedBusKey === 'A-12'
                   ? 'bg-[#0D9488] border-white ring-2 ring-[#0D9488]/40 scale-110'
@@ -1108,11 +1176,15 @@ export function BarranquillaPassengerMap({
               onClick={() => {
                 if (!isDraggingRef.current) onSelectNearbyBus?.(bus);
               }}
-              title={`${bus.company} · Ruta ${bus.code} (${bus.etaMinutes} min)`}
+              title={`${bus.code} · ${bus.company} (${bus.etaMinutes}m)`}
             >
               <button
                 type="button"
                 data-bus-marker={bus.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isDraggingRef.current) onSelectNearbyBus?.(bus);
+                }}
                 aria-label={`Bus ${bus.code} de ${bus.company}, llega en ${bus.etaMinutes} minutos`}
                 className={`px-2 py-1 rounded-full shadow-md border flex items-center gap-1 cursor-pointer hover:scale-105 transition-all focus:outline-none ${
                   isBusSelected
@@ -1173,12 +1245,16 @@ export function BarranquillaPassengerMap({
               onClick={() => {
                 if (!isDraggingRef.current) onSelectRouteBus?.(bus);
               }}
-              title={`${bus.company} · Ruta ${bus.code} · Bus #${bus.unitNumber}/${bus.totalUnits} (${dirLabel})`}
+              title={`${bus.code} #${bus.unitNumber} · ${bus.company} (${dirLabel})`}
             >
               <button
                 type="button"
                 data-bus-marker={bus.id}
-                aria-label={`Bus número ${bus.unitNumber} ruta ${bus.code} de ${bus.company}, ${dirLabel}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isDraggingRef.current) onSelectRouteBus?.(bus);
+                }}
+                aria-label={`Bus ${bus.code} número ${bus.unitNumber} de ${bus.company}, ${dirLabel}`}
                 className={`px-2 py-1 rounded-full text-white shadow-lg border-[1.5px] border-white flex items-center gap-1 cursor-pointer hover:scale-110 transition-transform focus:outline-none ${
                   isBusSelected
                     ? 'bg-[#0D9488] ring-2 ring-[#0D9488]/40 scale-110'
@@ -1508,29 +1584,38 @@ function RoutesCatalogPolylines({
 interface BarranquillaFleetMapProps {
   buses: FleetBus[];
   routeCategoryFilter: 'all' | 'troncal' | 'alimentador' | 'expreso';
+  selectedBusId?: string | null;
   onInspectBus: (bus: FleetBus) => void;
 }
 
 export function BarranquillaFleetMap({
   buses,
   routeCategoryFilter,
+  selectedBusId = null,
   onInspectBus,
 }: BarranquillaFleetMapProps) {
   const [fleetSignal, setFleetSignal] = useState<MapControlSignal | null>(null);
+  const [forceLabels, setForceLabels] = useState(false);
 
   const visibleBuses = buses.filter((b) =>
     routeCategoryFilter === 'all' ? true : b.category === routeCategoryFilter
   );
+  const compactMode = !forceLabels && visibleBuses.length > 18;
 
   return (
     <div className="relative w-full h-full">
-      <MapStatusOverlay theme="dark" />
+      <MapStatusOverlay
+        theme="dark"
+        fallbackBuses={visibleBuses}
+        selectedBusId={selectedBusId}
+        onInspectBus={onInspectBus}
+      />
       <GoogleMap
         id="baq-fleet-map"
         mapId={DEMO_MAP_ID}
         colorScheme="DARK"
         defaultCenter={BARRANQUILLA_FLEET_CENTER}
-        defaultZoom={14}
+        defaultZoom={13}
         minZoom={11}
         maxZoom={18}
         gestureHandling="greedy"
@@ -1541,12 +1626,14 @@ export function BarranquillaFleetMap({
         <CameraController
           signal={fleetSignal}
           defaultCenter={BARRANQUILLA_FLEET_CENTER}
-          defaultZoom={14}
+          defaultZoom={13}
         />
         <TransitCorridorsOverlay visible={true} routeFilter="all" showTraffic={false} />
 
         {visibleBuses.map((bus) => {
           const pct = Math.round((bus.paxCurrent / bus.paxMax) * 100);
+          const shortId = formatShortBusId(bus.id);
+          const isSelected = selectedBusId === bus.id;
           const colorBg =
             bus.category === 'troncal'
               ? 'bg-[#2563EB]'
@@ -1559,50 +1646,79 @@ export function BarranquillaFleetMap({
               : bus.category === 'alimentador'
               ? 'text-emerald-400 border-slate-700'
               : 'text-rose-400 border-rose-800';
+          const showDetailTag = !compactMode || isSelected;
 
           return (
             <AdvancedMarker
               key={bus.id}
               position={bus.position}
-              zIndex={bus.hasDelay ? 60 : 40}
+              zIndex={isSelected ? 80 : bus.hasDelay ? 60 : 40}
               onClick={() => onInspectBus(bus)}
-              title={`#${bus.id} · ${bus.routeLabel}`}
+              title={`${shortId} · ${bus.routeCode} · ${bus.driver} (${pct}%)`}
             >
               <button
                 type="button"
-                className="flex items-center gap-1.5 group cursor-pointer focus:outline-none"
+                data-testid={`fleet-map-bus-${bus.id}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onInspectBus(bus);
+                }}
+                aria-label={`Bus ${shortId} ruta ${bus.routeCode}, ocupación ${pct}%`}
+                className="flex items-center gap-1 group cursor-pointer focus:outline-none"
               >
                 <div
-                  className={`w-7 h-7 rounded-full ${colorBg} text-white flex items-center justify-center shadow-lg border-2 border-white ${
-                    bus.hasDelay ? 'animate-pulse' : ''
+                  className={`h-5 px-1.5 rounded-full ${colorBg} text-white flex items-center justify-center gap-0.5 shadow-md border ${
+                    isSelected
+                      ? 'border-teal-300 ring-2 ring-teal-400/60 scale-110'
+                      : bus.hasDelay
+                      ? 'border-amber-300'
+                      : 'border-white/90'
                   } group-hover:scale-110 transition-transform`}
                 >
                   {bus.hasDelay ? (
-                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <AlertTriangle className="w-2.5 h-2.5 text-amber-200 shrink-0" />
                   ) : (
-                    <Bus className="w-3.5 h-3.5" />
+                    <Bus className="w-2.5 h-2.5 shrink-0" />
                   )}
+                  <span className="font-mono text-[9.5px] font-bold leading-none whitespace-nowrap">
+                    {shortId}
+                  </span>
                 </div>
-                <div
-                  className={`px-2 py-0.5 rounded bg-slate-950/95 text-white border font-mono text-[11px] shadow whitespace-nowrap ${tagColor}`}
-                >
-                  <span className="font-bold">#{bus.id}</span> • {bus.routeCode} (
-                  {bus.hasDelay ? bus.etaLabel : `${pct}%`})
-                </div>
+                {showDetailTag && (
+                  <div
+                    className={`pointer-events-none px-1.5 py-0.5 rounded bg-slate-950/95 text-white border font-mono text-[10px] shadow whitespace-nowrap ${tagColor}`}
+                  >
+                    {bus.routeCode} · {bus.hasDelay ? bus.etaLabel : `${pct}%`}
+                  </div>
+                )}
               </button>
             </AdvancedMarker>
           );
         })}
       </GoogleMap>
 
-      {/* Quick recenter button inside fleet viewport */}
-      <button
-        type="button"
-        onClick={() => setFleetSignal({type: 'reset', nonce: Date.now()})}
-        className="absolute top-3 right-3 z-10 px-2.5 py-1.5 rounded bg-slate-950/90 hover:bg-slate-800 text-slate-200 border border-slate-700 font-mono text-[11px] shadow transition-colors"
-      >
-        Centrar BAQ
-      </button>
+      {/* Map controls inside fleet viewport */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setForceLabels((prev) => !prev)}
+          aria-pressed={forceLabels}
+          className={`px-2.5 py-1.5 rounded border font-mono text-[11px] shadow transition-colors cursor-pointer ${
+            forceLabels
+              ? 'bg-teal-900/95 text-teal-200 border-teal-500'
+              : 'bg-slate-950/90 hover:bg-slate-800 text-slate-200 border-slate-700'
+          }`}
+        >
+          {forceLabels ? 'Vista simple' : 'Ver ruta y %'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setFleetSignal({type: 'reset', nonce: Date.now()})}
+          className="px-2.5 py-1.5 rounded bg-slate-950/90 hover:bg-slate-800 text-slate-200 border border-slate-700 font-mono text-[11px] shadow transition-colors cursor-pointer"
+        >
+          Centrar BAQ
+        </button>
+      </div>
     </div>
   );
 }

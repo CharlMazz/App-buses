@@ -1,3 +1,9 @@
+import type {FleetBus, LatLng} from '../types/transit';
+
+export function formatShortBusId(busId: string): string {
+  return busId.replace(/^Bus\s*#?/i, '').replace(/#/g, '').replace(/-/g, '').trim();
+}
+
 export type AdminRouteCategory = 'troncal' | 'alimentador' | 'expreso';
 
 export type CheckpointState = 'completado' | 'en_curso' | 'pendiente';
@@ -48,6 +54,8 @@ export interface AdminRouteBus {
   fuelCostCop: number;
   fuelEfficiencyKmPerGal: number;
   tankLevelPct: number;
+  position: LatLng;
+  etaLabel: string;
   checkpoints: BusRouteCheckpoint[];
   traceEvents: RouteTraceEvent[];
 }
@@ -237,6 +245,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 288880,
         fuelEfficiencyKmPerGal: 7.8,
         tankLevelPct: 62,
+        position: {lat: 10.9946, lng: -74.8072},
+        etaLabel: '2m',
         checkpoints: buildCheckpoints('T-01', 5, 'Est. La Catorce', 2.4, 9, 45),
         traceEvents: [
           {
@@ -299,6 +309,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 331270,
         fuelEfficiencyKmPerGal: 8.1,
         tankLevelPct: 54,
+        position: {lat: 10.9868, lng: -74.7912},
+        etaLabel: '5m',
         checkpoints: buildCheckpoints('T-01', 6, 'Est. Joe Arroyo', 2.4, 9, 30),
         traceEvents: [
           {
@@ -353,6 +365,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 213520,
         fuelEfficiencyKmPerGal: 7.5,
         tankLevelPct: 79,
+        position: {lat: 10.9922, lng: -74.8056},
+        etaLabel: '3m',
         checkpoints: buildCheckpoints('T-01', 3, 'Est. Joe Arroyo', 2.4, 10, 0),
         traceEvents: [
           {
@@ -497,6 +511,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 357960,
         fuelEfficiencyKmPerGal: 7.1,
         tankLevelPct: 48,
+        position: {lat: 10.9765, lng: -74.7942},
+        etaLabel: '+6m',
         checkpoints: buildCheckpoints('E-03', 4, 'Est. Buenos Aires', 3.5, 9, 50),
         traceEvents: [
           {
@@ -551,6 +567,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 320280,
         fuelEfficiencyKmPerGal: 7.9,
         tankLevelPct: 58,
+        position: {lat: 10.9812, lng: -74.7865},
+        etaLabel: '4m',
         checkpoints: buildCheckpoints('E-03', 5, 'Portal de Soledad', 3.5, 9, 34),
         traceEvents: [
           {
@@ -597,6 +615,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 368950,
         fuelEfficiencyKmPerGal: 7.4,
         tankLevelPct: 41,
+        position: {lat: 10.9852, lng: -74.7798},
+        etaLabel: '1m',
         checkpoints: buildCheckpoints('E-03', 6, 'Est. Joaquín Barrios Polo', 3.5, 9, 18),
         traceEvents: [
           {
@@ -696,6 +716,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 175840,
         fuelEfficiencyKmPerGal: 9.8,
         tankLevelPct: 74,
+        position: {lat: 10.9918, lng: -74.8091},
+        etaLabel: '6m',
         checkpoints: buildCheckpoints('A-12', 3, 'Barrio El Bosque', 1.9, 9, 55),
         traceEvents: [
           {
@@ -742,6 +764,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 197820,
         fuelEfficiencyKmPerGal: 9.4,
         tankLevelPct: 67,
+        position: {lat: 10.9924, lng: -74.8058},
+        etaLabel: '4m',
         checkpoints: buildCheckpoints('A-12', 4, 'Barrio El Bosque', 1.9, 9, 40),
         traceEvents: [
           {
@@ -788,6 +812,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 171130,
         fuelEfficiencyKmPerGal: 10.1,
         tankLevelPct: 71,
+        position: {lat: 10.9941, lng: -74.8124},
+        etaLabel: '5m',
         checkpoints: buildCheckpoints('A-12', 4, 'Calle 70 con Cra 27', 1.9, 9, 25),
         traceEvents: [
           {
@@ -879,6 +905,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 222940,
         fuelEfficiencyKmPerGal: 8.9,
         tankLevelPct: 60,
+        position: {lat: 10.9942, lng: -74.8065},
+        etaLabel: '3m',
         checkpoints: buildCheckpoints('C-72', 4, 'Romelio Martínez', 2.0, 9, 48),
         traceEvents: [
           {
@@ -925,6 +953,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 185260,
         fuelEfficiencyKmPerGal: 9.2,
         tankLevelPct: 69,
+        position: {lat: 10.9982, lng: -74.7968},
+        etaLabel: '7m',
         checkpoints: buildCheckpoints('C-72', 2, 'Buenavista / Cra 53', 2.0, 10, 8),
         traceEvents: [
           {
@@ -963,6 +993,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 237070,
         fuelEfficiencyKmPerGal: 8.6,
         tankLevelPct: 51,
+        position: {lat: 10.9905, lng: -74.8135},
+        etaLabel: '2m',
         checkpoints: buildCheckpoints('C-72', 5, 'Est. La Catorce', 2.0, 9, 24),
         traceEvents: [
           {
@@ -1054,6 +1086,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 307720,
         fuelEfficiencyKmPerGal: 7.7,
         tankLevelPct: 57,
+        position: {lat: 10.9845, lng: -74.8012},
+        etaLabel: '4m',
         checkpoints: buildCheckpoints('S-02', 4, 'Cra 38 con Murillo', 3.2, 9, 42),
         traceEvents: [
           {
@@ -1100,6 +1134,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 326560,
         fuelEfficiencyKmPerGal: 7.9,
         tankLevelPct: 52,
+        position: {lat: 10.9964, lng: -74.8086},
+        etaLabel: '2m',
         checkpoints: buildCheckpoints('S-02', 5, 'Calle 30 / Simón Bolívar', 3.2, 9, 26),
         traceEvents: [
           {
@@ -1138,6 +1174,8 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
         fuelCostCop: 257480,
         fuelEfficiencyKmPerGal: 8.0,
         tankLevelPct: 66,
+        position: {lat: 10.9762, lng: -74.7985},
+        etaLabel: '5m',
         checkpoints: buildCheckpoints('S-02', 3, 'Cra 38 con Murillo', 3.2, 9, 58),
         traceEvents: [
           {
@@ -1194,10 +1232,309 @@ const BASE_ADMIN_ROUTES: AdminRouteRecord[] = [
   },
 ];
 
-export function getAdminRoutes(extraPax: number = 0): AdminRouteRecord[] {
-  if (extraPax <= 0) return BASE_ADMIN_ROUTES;
+const ROUTE_FLEET_TARGETS: Record<
+  string,
+  {
+    targetCount: number;
+    idPrefixNum: number;
+    capacity: number;
+    routeLengthKm: number;
+    kmPerStop: number;
+    scheduledTripsToday: number;
+    completedTripsToday: number;
+    corridorPath: LatLng[];
+  }
+> = {
+  'T-01': {
+    targetCount: 36,
+    idPrefixNum: 300,
+    capacity: 80,
+    routeLengthKm: 14.4,
+    kmPerStop: 2.4,
+    scheduledTripsToday: 180,
+    completedTripsToday: 132,
+    corridorPath: [
+      {lat: 11.0065, lng: -74.8152},
+      {lat: 10.9992, lng: -74.8104},
+      {lat: 10.9953, lng: -74.8074},
+      {lat: 10.9939, lng: -74.8069},
+      {lat: 10.9922, lng: -74.8056},
+      {lat: 10.9889, lng: -74.7945},
+      {lat: 10.9822, lng: -74.7832},
+    ],
+  },
+  'E-03': {
+    targetCount: 32,
+    idPrefixNum: 200,
+    capacity: 80,
+    routeLengthKm: 17.6,
+    kmPerStop: 3.5,
+    scheduledTripsToday: 160,
+    completedTripsToday: 128,
+    corridorPath: [
+      {lat: 10.9612, lng: -74.8095},
+      {lat: 10.9685, lng: -74.8045},
+      {lat: 10.9742, lng: -74.7985},
+      {lat: 10.9801, lng: -74.7888},
+      {lat: 10.9848, lng: -74.7805},
+    ],
+  },
+  'A-12': {
+    targetCount: 24,
+    idPrefixNum: 100,
+    capacity: 50,
+    routeLengthKm: 9.6,
+    kmPerStop: 1.9,
+    scheduledTripsToday: 120,
+    completedTripsToday: 78,
+    corridorPath: [
+      {lat: 10.9968, lng: -74.8158},
+      {lat: 10.9934, lng: -74.8108},
+      {lat: 10.9922, lng: -74.8056},
+      {lat: 10.9902, lng: -74.8024},
+    ],
+  },
+  'C-72': {
+    targetCount: 28,
+    idPrefixNum: 400,
+    capacity: 55,
+    routeLengthKm: 10.0,
+    kmPerStop: 2.0,
+    scheduledTripsToday: 140,
+    completedTripsToday: 84,
+    corridorPath: [
+      {lat: 11.0005, lng: -74.7918},
+      {lat: 10.9974, lng: -74.7988},
+      {lat: 10.9939, lng: -74.8069},
+      {lat: 10.9901, lng: -74.8155},
+    ],
+  },
+  'S-02': {
+    targetCount: 38,
+    idPrefixNum: 500,
+    capacity: 80,
+    routeLengthKm: 16.0,
+    kmPerStop: 3.2,
+    scheduledTripsToday: 190,
+    completedTripsToday: 131,
+    corridorPath: [
+      {lat: 10.9585, lng: -74.8062},
+      {lat: 10.9695, lng: -74.8012},
+      {lat: 10.9792, lng: -74.7982},
+      {lat: 10.9885, lng: -74.8034},
+      {lat: 10.9972, lng: -74.8091},
+    ],
+  },
+};
 
-  return BASE_ADMIN_ROUTES.map((route) => {
+const DRIVER_POOL = [
+  'Mateo A. Julio',
+  'Valentina R. Escorcia',
+  'Sebastián D. Mejía',
+  'Camila A. Torres',
+  'Daniel E. Orozco',
+  'Yuliana M. Arteta',
+  'Fabián L. Padilla',
+  'Katerine S. Barrios',
+  'Brayan J. Charris',
+  'Luisa F. Mercado',
+  'Kevin A. Consuegra',
+  'Mariana C. Arrieta',
+  'Cristian P. Viloria',
+  'Andrea L. Pacheco',
+  'Jhonatan E. Ariza',
+  'Tatiana M. Visbal',
+  'Yeison R. Redondo',
+  'Daniela K. Buelvas',
+  'Esteban G. Donado',
+  'Wendy P. Cervantes',
+  'Mauricio A. Molinares',
+  'Nadia L. Iguarán',
+  'Alvaro J. Fontalvo',
+  'Gina M. Barraza',
+  'Deivis E. Morales',
+  'Saray C. Bolívar',
+  'Humberto L. Acosta',
+  'Lina M. Ospino',
+  'Jairo D. Maestre',
+  'Karina P. Niebles',
+  'Ricardo A. Márquez',
+  'Yidis M. Roa',
+  'Camilo J. Paternina',
+  'Melissa R. Silvera',
+  'Sergio A. Vives',
+  'Paola D. Montero',
+];
+
+function interpolateAlongPath(path: LatLng[], t: number, lateralJitter: number): LatLng {
+  if (path.length === 0) return {lat: 10.9939, lng: -74.8069};
+  if (path.length === 1) return path[0];
+  const clamped = Math.max(0.02, Math.min(0.98, t));
+  const scaled = clamped * (path.length - 1);
+  const idx = Math.min(path.length - 2, Math.floor(scaled));
+  const frac = scaled - idx;
+  const a = path[idx];
+  const b = path[idx + 1];
+  return {
+    lat: Number((a.lat + (b.lat - a.lat) * frac + lateralJitter * 0.00045).toFixed(5)),
+    lng: Number((a.lng + (b.lng - a.lng) * frac - lateralJitter * 0.00045).toFixed(5)),
+  };
+}
+
+function expandRouteFleet(route: AdminRouteRecord): AdminRouteRecord {
+  const cfg = ROUTE_FLEET_TARGETS[route.id];
+  if (!cfg) return route;
+
+  const existingIds = new Set(route.buses.map((b) => b.id));
+  const stops = ROUTE_STOP_TEMPLATES[route.id] ?? ROUTE_STOP_TEMPLATES['T-01'];
+  const totalStops = stops.length;
+  const generated: AdminRouteBus[] = [...route.buses];
+
+  let seq = 1;
+  while (generated.length < cfg.targetCount) {
+    const unitNum = cfg.idPrefixNum + seq;
+    seq += 1;
+    const busId = `B-${unitNum}`;
+    if (existingIds.has(busId)) continue;
+    existingIds.add(busId);
+
+    const idx = generated.length;
+    const progressRatio = ((idx * 17 + seq * 7) % 85 + 12) / 100; // 0.12 .. 0.96
+    const completedStops = Math.max(1, Math.min(totalStops, Math.round(progressRatio * totalStops)));
+    const completionPct = Math.round((completedStops / totalStops) * 100);
+    const currentStop = stops[Math.max(0, completedStops - 1)];
+    const nextStop =
+      completedStops < totalStops ? stops[completedStops] : 'Retorno a Patio';
+
+    const statusCycle = (idx * 5 + seq) % 14;
+    const statusLabel: AdminRouteBus['statusLabel'] =
+      statusCycle === 0 || statusCycle === 7
+        ? 'Demora leve'
+        : statusCycle === 3
+        ? 'Refuerzo activo'
+        : completedStops === totalStops
+        ? 'Finalizando'
+        : 'En ruta';
+
+    const baseLoadPct =
+      statusLabel === 'Demora leve'
+        ? 86 + ((idx * 3) % 11)
+        : statusLabel === 'Finalizando'
+        ? 22 + ((idx * 7) % 28)
+        : 40 + ((idx * 11 + seq * 3) % 48);
+    const currentPassengers = Math.min(
+      cfg.capacity,
+      Math.max(8, Math.round((baseLoadPct / 100) * cfg.capacity))
+    );
+    const peakPassengersReached = Math.min(
+      cfg.capacity,
+      Math.max(currentPassengers, currentPassengers + 4 + ((idx * 3) % 12))
+    );
+    const hasActivePeak =
+      Math.round((currentPassengers / cfg.capacity) * 100) >= 85;
+    const peakStopName = stops[(idx + 2) % Math.max(1, totalStops - 1)];
+
+    const appDirectPassengers = 210 + ((idx * 29 + seq * 13) % 340);
+    const cashPassengers = 58 + ((idx * 17 + seq * 5) % 125);
+    const totalBalanceCop = (appDirectPassengers + cashPassengers) * route.fareCop;
+
+    const distanceCoveredKm = Number(
+      ((completedStops / totalStops) * cfg.routeLengthKm).toFixed(1)
+    );
+    const fuelEfficiencyKmPerGal = Number(
+      ((cfg.capacity >= 80 ? 7.3 : 9.1) + ((idx % 7) - 3) * 0.15).toFixed(1)
+    );
+    const fuelConsumedGallons = Number(
+      (10.5 + (completionPct / 100) * 11.8 + (idx % 5) * 0.7).toFixed(1)
+    );
+    const fuelCostCop = Math.round(fuelConsumedGallons * 15700);
+    const tankLevelPct = Math.max(24, Math.min(92, 88 - ((idx * 7 + completionPct) % 58)));
+
+    const startHour = 9;
+    const startMin = 15 + ((idx * 4) % 44);
+    const driver = DRIVER_POOL[(idx + cfg.idPrefixNum) % DRIVER_POOL.length];
+    const plateNum = 100 + ((unitNum * 3 + idx * 7) % 899);
+    const platePrefix = idx % 2 === 0 ? 'WOK' : 'TMT';
+    const lateralJitter = ((idx % 5) - 2) * 0.45;
+    const position = interpolateAlongPath(cfg.corridorPath, progressRatio, lateralJitter);
+    const etaMinutes = Math.max(1, Math.min(14, 1 + ((idx * 3) % 11)));
+    const etaLabel =
+      statusLabel === 'Demora leve' ? `+${4 + (idx % 4)}m` : `${etaMinutes}m`;
+
+    generated.push({
+      id: busId,
+      plate: `${platePrefix}-${plateNum}`,
+      driver,
+      statusLabel,
+      completionPct,
+      completedStops,
+      totalStops,
+      distanceCoveredKm,
+      routeLengthKm: cfg.routeLengthKm,
+      currentStop,
+      nextStop,
+      lastSync: `Hace ${4 + ((idx * 3) % 19)} s`,
+      currentPassengers,
+      totalCapacity: cfg.capacity,
+      peakPassengersReached,
+      peakStopName,
+      hasActivePeak,
+      appDirectPassengers,
+      cashPassengers,
+      fareCop: route.fareCop,
+      totalBalanceCop,
+      fuelConsumedGallons,
+      fuelCostCop,
+      fuelEfficiencyKmPerGal,
+      tankLevelPct,
+      position,
+      etaLabel,
+      checkpoints: buildCheckpoints(
+        route.id,
+        completedStops,
+        peakStopName,
+        cfg.kmPerStop,
+        startHour,
+        startMin
+      ),
+      traceEvents: [
+        {
+          id: `tr-${busId}-1`,
+          time: `${String(startHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`,
+          checkpoint: stops[0],
+          eventTitle: 'Inicio de despacho programado',
+          detail: `Unidad #${busId} en operación sobre ${route.corridor}.`,
+          paxDelta: `+${14 + (idx % 15)} pax`,
+        },
+        {
+          id: `tr-${busId}-2`,
+          time: '10:12',
+          checkpoint: currentStop,
+          eventTitle:
+            statusLabel === 'Demora leve'
+              ? 'Demora reportada en corredor'
+              : 'Paso por paradero de control',
+          detail: `Ocupación registrada en ${currentPassengers}/${cfg.capacity} pax. Próxima parada: ${nextStop}.`,
+          paxDelta: `${currentPassengers} pax`,
+        },
+      ],
+    });
+  }
+
+  return {
+    ...route,
+    scheduledTripsToday: cfg.scheduledTripsToday,
+    completedTripsToday: cfg.completedTripsToday,
+    buses: generated,
+  };
+}
+
+const EXPANDED_ADMIN_ROUTES: AdminRouteRecord[] = BASE_ADMIN_ROUTES.map(expandRouteFleet);
+
+export function getAdminRoutes(extraPax: number = 0): AdminRouteRecord[] {
+  if (extraPax <= 0) return EXPANDED_ADMIN_ROUTES;
+
+  return EXPANDED_ADMIN_ROUTES.map((route) => {
     if (route.id !== 'T-01') return route;
     const updatedBuses = route.buses.map((bus) => {
       if (bus.id !== 'B-304') return bus;
@@ -1216,6 +1553,47 @@ export function getAdminRoutes(extraPax: number = 0): AdminRouteRecord[] {
       buses: updatedBuses,
     };
   });
+}
+
+export function getOperatorFleetBuses(extraPax: number = 0): FleetBus[] {
+  const routes = getAdminRoutes(extraPax);
+  const categoryLabelMap: Record<AdminRouteCategory, string> = {
+    troncal: 'Troncal',
+    alimentador: 'Alimentador',
+    expreso: 'Expreso',
+  };
+
+  const result: FleetBus[] = [];
+  for (const route of routes) {
+    for (const bus of route.buses) {
+      const hasDelay = bus.statusLabel === 'Demora leve';
+      result.push({
+        id: bus.id,
+        routeId: route.id,
+        routeCode: route.code,
+        routeLabel: `${route.code} ${categoryLabelMap[route.category]}`,
+        category: route.category,
+        plate: bus.plate,
+        driver: bus.driver,
+        paxCurrent: bus.currentPassengers,
+        paxMax: bus.totalCapacity,
+        revenueCop: bus.totalBalanceCop,
+        status: hasDelay ? bus.etaLabel : bus.statusLabel,
+        hasDelay,
+        hasActivePeak: bus.hasActivePeak,
+        completionPct: bus.completionPct,
+        currentStop: bus.currentStop,
+        nextStop: bus.nextStop,
+        appDirectPassengers: bus.appDirectPassengers,
+        cashPassengers: bus.cashPassengers,
+        fuelConsumedGallons: bus.fuelConsumedGallons,
+        tankLevelPct: bus.tankLevelPct,
+        position: bus.position,
+        etaLabel: bus.etaLabel,
+      });
+    }
+  }
+  return result;
 }
 
 export function aggregateRouteStats(route: AdminRouteRecord): AggregatedRouteStats {

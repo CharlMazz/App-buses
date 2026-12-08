@@ -78,15 +78,25 @@ export interface RouteCardItem {
 
 export interface FleetBus {
   id: string;
+  routeId?: string;
   routeCode: string;
   routeLabel: string;
   category: RouteCategory;
+  plate?: string;
   driver: string;
   paxCurrent: number;
   paxMax: number;
   revenueCop: number;
   status: string;
   hasDelay?: boolean;
+  hasActivePeak?: boolean;
+  completionPct?: number;
+  currentStop?: string;
+  nextStop?: string;
+  appDirectPassengers?: number;
+  cashPassengers?: number;
+  fuelConsumedGallons?: number;
+  tankLevelPct?: number;
   position: LatLng;
   etaLabel: string;
 }
