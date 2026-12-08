@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, {type Request, type Response} from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {GoogleGenAI, Type} from '@google/genai';
@@ -132,6 +133,7 @@ async function proxyPlacesPost(
 
 async function createApp() {
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json({limit: '12mb'}));
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -573,7 +575,10 @@ Reglas clave:
   if (!isProduction) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
-      server: {middlewareMode: true},
+      server: {
+        middlewareMode: true,
+        ws: {server: httpServer},
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -590,7 +595,7 @@ Reglas clave:
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
   });
 }

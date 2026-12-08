@@ -502,6 +502,63 @@ export function PassengerRoutesScreen({
     onReopenTripCard();
   }, [setMapPickTarget, onReopenTripCard]);
 
+  const dragPinSeqRef = useRef(0);
+
+  const handleDragUserPin = useCallback(
+    (pos: LatLng) => {
+      const seq = ++dragPinSeqRef.current;
+      onUpdateUserPosition(pos);
+      void resolveCoordinateToPlace(pos).then((place) => {
+        if (seq !== dragPinSeqRef.current) return;
+        if (!originMarker) {
+          setOriginQuery(place.name);
+        }
+        setToastMsg(`Ubicación movida: ${place.name}`);
+      });
+    },
+    [onUpdateUserPosition, originMarker, resolveCoordinateToPlace, setOriginQuery]
+  );
+
+  const handleDragOriginPin = useCallback(
+    (pos: LatLng) => {
+      const seq = ++dragPinSeqRef.current;
+      const immediateName = `Pin (${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)})`;
+      setOriginMarker({
+        name: immediateName,
+        address: 'Barranquilla, Atlántico',
+        position: pos,
+      });
+      setOriginQuery(immediateName);
+      void resolveCoordinateToPlace(pos).then((place) => {
+        if (seq !== dragPinSeqRef.current) return;
+        setOriginMarker(place);
+        setOriginQuery(place.name);
+        setToastMsg(`Recogida movida: ${place.name}`);
+      });
+    },
+    [resolveCoordinateToPlace, setOriginMarker, setOriginQuery]
+  );
+
+  const handleDragDestinationPin = useCallback(
+    (pos: LatLng) => {
+      const seq = ++dragPinSeqRef.current;
+      const immediateName = `Pin (${pos.lat.toFixed(4)}, ${pos.lng.toFixed(4)})`;
+      setSelectedDestination({
+        name: immediateName,
+        address: 'Barranquilla, Atlántico',
+        position: pos,
+      });
+      setDestQuery(immediateName);
+      void resolveCoordinateToPlace(pos).then((place) => {
+        if (seq !== dragPinSeqRef.current) return;
+        setSelectedDestination(place);
+        setDestQuery(place.name);
+        setToastMsg(`Destino movido: ${place.name}`);
+      });
+    },
+    [resolveCoordinateToPlace, setSelectedDestination, setDestQuery]
+  );
+
   const applyDestinationFromPlaces = useCallback(
     (point: PlacePoint) => {
       setSelectedDestination(point);
@@ -599,7 +656,28 @@ export function PassengerRoutesScreen({
     setDrawerTab('filtered');
   }, []);
 
-  // Filtered routes catalog (all 145 merged AMBQ + RutaQuilla + Transmetro routes)
+  // Minimum distance from the user's active origin to any point along each route
+  const routeDistanceMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of COMPANY_BUS_ROUTES) {
+      let minDist = getDistanceToPolylineMeters(activeOrigin, r.path);
+      if (r.returnPath.length >= 2) {
+        minDist = Math.min(minDist, getDistanceToPolylineMeters(activeOrigin, r.returnPath));
+      }
+      if (r.segments && r.segments.length > 0) {
+        for (const seg of r.segments) {
+          if (seg.length >= 2) {
+            minDist = Math.min(minDist, getDistanceToPolylineMeters(activeOrigin, seg));
+          }
+        }
+      }
+      map.set(r.id, minDist);
+    }
+    return map;
+  }, [activeOrigin]);
+
+  // Filtered routes catalog (all merged AMBQ + RutaQuilla + Transmetro routes),
+  // ordered from closest to user's position to farthest
   const baseMatches = useMemo(() => {
     const q = normalizeText(searchText.trim());
     return COMPANY_BUS_ROUTES.filter((r) => {
@@ -615,8 +693,13 @@ export function PassengerRoutesScreen({
         normalizeText(r.recorridoTextual.ida).includes(q) ||
         normalizeText(r.recorridoTextual.regreso).includes(q);
       return matchesCompany && matchesQuery;
+    }).sort((a, b) => {
+      const distA = routeDistanceMap.get(a.id) ?? Infinity;
+      const distB = routeDistanceMap.get(b.id) ?? Infinity;
+      if (Math.abs(distA - distB) > 1) return distA - distB;
+      return a.code.localeCompare(b.code);
     });
-  }, [searchText, selectedCompanies]);
+  }, [searchText, selectedCompanies, routeDistanceMap]);
 
   const hasRouteFilter =
     searchText.trim().length > 0 || selectedCompanies.length > 0;
@@ -1076,33 +1159,43 @@ export function PassengerRoutesScreen({
                   </button>
                 ))}
 
-                {baseMatches.slice(0, 4).map((route) => (
-                  <button
-                    key={`top-route-${route.id}`}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setTopSearchFocused(false);
-                      setRoutesSearchOpen(false);
-                      handleSelectRoute(route);
-                    }}
-                    className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 transition-colors"
-                  >
-                    <span
-                      className={`px-1.5 py-0.5 ${getCompanyBadgeClass(
-                        route.company
-                      )} text-white font-headline text-[10.5px] font-bold rounded shrink-0`}
+                {baseMatches.slice(0, 4).map((route) => {
+                  const distMeters = routeDistanceMap.get(route.id) ?? Infinity;
+                  return (
+                    <button
+                      key={`top-route-${route.id}`}
+                      type="button"
+                      data-testid="top-route-suggestion"
+                      data-distance-meters={Number.isFinite(distMeters) ? Math.round(distMeters) : ''}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setTopSearchFocused(false);
+                        setRoutesSearchOpen(false);
+                        handleSelectRoute(route);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-slate-50 transition-colors"
                     >
-                      {route.code}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-900 truncate">
-                        {route.company} · {route.description}
-                      </p>
-                      <p className="text-[10.5px] text-slate-500 truncate">{route.corridor}</p>
-                    </div>
-                  </button>
-                ))}
+                      <span
+                        className={`px-1.5 py-0.5 ${getCompanyBadgeClass(
+                          route.company
+                        )} text-white font-headline text-[10.5px] font-bold rounded shrink-0`}
+                      >
+                        {route.code}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-slate-900 truncate">
+                          {route.company} · {route.description}
+                        </p>
+                        <p className="text-[10.5px] text-slate-500 truncate">
+                          {route.corridor}
+                        </p>
+                      </div>
+                      <span className="font-mono text-[10.5px] font-semibold text-[#0D9488] tabular-nums shrink-0">
+                        a {formatDistanceLabel(distMeters)}
+                      </span>
+                    </button>
+                  );
+                })}
 
                 {!isTopPlacesLoading &&
                   !isResolvingTopPlace &&
@@ -1210,12 +1303,18 @@ export function PassengerRoutesScreen({
               </div>
             ) : (
               <div className="space-y-1.5">
+                <p className="text-[11px] text-slate-500 pb-0.5">
+                  Ordenadas de la más cercana a tu posición a la más lejana
+                </p>
                 {filteredRoutes.map((route) => {
                   const isSelected = selectedRoute?.id === route.id;
+                  const distMeters = routeDistanceMap.get(route.id) ?? Infinity;
                   return (
                     <button
                       key={`side-route-${route.id}`}
                       type="button"
+                      data-testid="side-route-result"
+                      data-distance-meters={Number.isFinite(distMeters) ? Math.round(distMeters) : ''}
                       onClick={() => {
                         setRoutesSearchOpen(false);
                         handleSelectRoute(route);
@@ -1244,9 +1343,14 @@ export function PassengerRoutesScreen({
                             </p>
                           </div>
                         </div>
-                        <span className="font-mono text-[11px] font-bold text-slate-900 shrink-0">
-                          {formatCOP(route.fareCop)}
-                        </span>
+                        <div className="text-right shrink-0">
+                          <span className="block font-mono text-[11px] font-bold text-[#0D9488] tabular-nums">
+                            a {formatDistanceLabel(distMeters)}
+                          </span>
+                          <span className="font-mono text-[10.5px] font-semibold text-slate-600 tabular-nums">
+                            {formatCOP(route.fareCop)}
+                          </span>
+                        </div>
                       </div>
                     </button>
                   );
@@ -1309,6 +1413,9 @@ export function PassengerRoutesScreen({
           mapPickMode={mapPickTarget}
           draftPickPosition={draftPickPosition}
           onPickMapCoordinate={handlePickMapCoordinate}
+          onDragUserPosition={handleDragUserPin}
+          onDragOriginMarker={handleDragOriginPin}
+          onDragDestinationMarker={handleDragDestinationPin}
           onBoundsChanged={handleBoundsChanged}
           onSelectCatalogRoute={handleSelectRoute}
           onSelectStation={(st) => setSelectedStation(st)}
@@ -1999,6 +2106,8 @@ export function PassengerRoutesScreen({
                     return (
                       <article
                         key={`trip-${route.id}-${match.directionMode}`}
+                        data-testid="trip-route-result"
+                        data-distance-meters={match.originWalkMeters}
                         onClick={() => {
                           setSelectedRoute(route);
                           setRouteDirectionMode(match.directionMode);
@@ -2389,9 +2498,12 @@ export function PassengerRoutesScreen({
             ) : (
               filteredRoutes.map((route) => {
                 const isSelected = selectedRoute?.id === route.id;
+                const distMeters = routeDistanceMap.get(route.id) ?? Infinity;
                 return (
                   <article
                     key={route.id}
+                    data-testid="filtered-route-result"
+                    data-distance-meters={Number.isFinite(distMeters) ? Math.round(distMeters) : ''}
                     onClick={() => handleSelectRoute(route)}
                     className={`group p-3 rounded-[14px] border transition-all cursor-pointer ${
                       isSelected
@@ -2416,7 +2528,7 @@ export function PassengerRoutesScreen({
                             {route.company} · {route.description}
                           </p>
                           <p className="text-[11px] text-slate-500 font-mono mt-1 truncate">
-                            {route.corridor}
+                            {route.corridor} · a {formatDistanceLabel(distMeters)}
                           </p>
                         </div>
                       </div>

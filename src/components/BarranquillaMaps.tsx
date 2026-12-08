@@ -235,6 +235,16 @@ function HtmlOverlayMarker({
   }, [containerEl, zIndex]);
 
   useEffect(() => {
+    if (containerEl) {
+      if (title) {
+        containerEl.title = title;
+      } else {
+        containerEl.removeAttribute('title');
+      }
+    }
+  }, [containerEl, title]);
+
+  useEffect(() => {
     if (!map || !mapsLib || typeof google === 'undefined' || !google.maps?.OverlayView) {
       return;
     }
@@ -247,6 +257,10 @@ function HtmlOverlayMarker({
     el.style.transform = 'translate(-50%, -50%)';
     el.style.zIndex = String(zIndex);
     el.style.pointerEvents = onClickRef.current || draggable ? 'auto' : 'none';
+    if (draggable) {
+      el.style.touchAction = 'none';
+      el.style.cursor = 'grab';
+    }
     if (title) el.title = title;
 
     class ReactHtmlOverlay extends google.maps.OverlayView {
@@ -284,8 +298,14 @@ function HtmlOverlayMarker({
     overlay.setMap(map);
     overlayRef.current = overlay;
 
+    let suppressNextClick = false;
+
     const handleClick = (ev: MouseEvent) => {
       ev.stopPropagation();
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
       onClickRef.current?.();
     };
     el.addEventListener('click', handleClick);
@@ -296,7 +316,12 @@ function HtmlOverlayMarker({
     const handlePointerDown = (ev: PointerEvent) => {
       if (!draggable) return;
       ev.stopPropagation();
-      el.setPointerCapture(ev.pointerId);
+      try {
+        el.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore synthetic pointer events without active pointerId
+      }
+      el.style.cursor = 'grabbing';
       dragStartClient = {x: ev.clientX, y: ev.clientY};
       dragStartPixel = {
         x: parseFloat(el.style.left || '0'),
@@ -312,13 +337,21 @@ function HtmlOverlayMarker({
       el.style.top = `${dragStartPixel.y + dy}px`;
     };
 
-    const handlePointerUp = (ev: PointerEvent) => {
+    const finishDrag = (ev: PointerEvent, commit: boolean) => {
       if (!draggable || !dragStartClient || !dragStartPixel) return;
       const dx = ev.clientX - dragStartClient.x;
       const dy = ev.clientY - dragStartClient.y;
       const finalPx = new google.maps.Point(dragStartPixel.x + dx, dragStartPixel.y + dy);
       dragStartClient = null;
       dragStartPixel = null;
+      el.style.cursor = 'grab';
+      if (Math.hypot(dx, dy) > 4) {
+        suppressNextClick = true;
+      }
+      if (!commit) {
+        overlay.draw();
+        return;
+      }
       const proj = overlay.getProjection();
       const latLng = proj?.fromDivPixelToLatLng(finalPx);
       if (latLng) {
@@ -326,10 +359,14 @@ function HtmlOverlayMarker({
       }
     };
 
+    const handlePointerUp = (ev: PointerEvent) => finishDrag(ev, true);
+    const handlePointerCancel = (ev: PointerEvent) => finishDrag(ev, false);
+
     if (draggable) {
       el.addEventListener('pointerdown', handlePointerDown);
       el.addEventListener('pointermove', handlePointerMove);
       el.addEventListener('pointerup', handlePointerUp);
+      el.addEventListener('pointercancel', handlePointerCancel);
     }
 
     return () => {
@@ -338,12 +375,13 @@ function HtmlOverlayMarker({
         el.removeEventListener('pointerdown', handlePointerDown);
         el.removeEventListener('pointermove', handlePointerMove);
         el.removeEventListener('pointerup', handlePointerUp);
+        el.removeEventListener('pointercancel', handlePointerCancel);
       }
       overlay.setMap(null);
       overlayRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, mapsLib, title, draggable]);
+  }, [map, mapsLib, draggable]);
 
   if (!containerEl) return null;
   return createPortal(children, containerEl);
@@ -820,6 +858,9 @@ interface BarranquillaPassengerMapProps {
   mapPickMode?: 'origin' | 'destination' | null;
   draftPickPosition?: LatLng | null;
   onPickMapCoordinate?: (pos: LatLng) => void;
+  onDragUserPosition?: (pos: LatLng) => void;
+  onDragOriginMarker?: (pos: LatLng) => void;
+  onDragDestinationMarker?: (pos: LatLng) => void;
   onCameraSync?: (zoom: number, isAtDefault: boolean) => void;
   onBoundsChanged?: (bounds: MapBounds) => void;
   onSelectCatalogRoute?: (route: CompanyRouteItem) => void;
@@ -852,6 +893,9 @@ export function BarranquillaPassengerMap({
   mapPickMode = null,
   draftPickPosition = null,
   onPickMapCoordinate,
+  onDragUserPosition,
+  onDragOriginMarker,
+  onDragDestinationMarker,
   onCameraSync,
   onBoundsChanged,
   onSelectCatalogRoute,
@@ -1210,17 +1254,22 @@ export function BarranquillaPassengerMap({
           </>
         )}
 
-        {/* Custom Origin Marker (Punto de partida) */}
+        {/* Custom Origin Marker (Punto de partida — arrastrable) */}
         {originMarker && (
           <MapItemMarker
             useOverlay={minimalMap}
             position={originMarker.position}
             zIndex={78}
-            title={`Partida: ${originMarker.name}`}
+            draggable={!mapPickMode && Boolean(onDragOriginMarker)}
+            onDragEnd={onDragOriginMarker}
+            title={`Partida: ${originMarker.name} (arrastra para mover)`}
           >
-            <div className="flex flex-col items-center">
+            <div
+              data-pin-marker="origin"
+              className="flex flex-col items-center cursor-grab active:cursor-grabbing select-none touch-none"
+            >
               <div
-                className={`w-7 h-7 rounded-full text-white flex items-center justify-center shadow-lg border-2 border-white ${
+                className={`w-8 h-8 rounded-full text-white flex items-center justify-center shadow-lg border-2 border-white ${
                   minimalMap ? 'bg-slate-800' : 'bg-emerald-600'
                 }`}
               >
@@ -1237,15 +1286,20 @@ export function BarranquillaPassengerMap({
           </MapItemMarker>
         )}
 
-        {/* Selected Search Destination Pin */}
+        {/* Selected Search Destination Pin (arrastrable) */}
         {selectedDestination && (
           <MapItemMarker
             useOverlay={minimalMap}
             position={selectedDestination.position}
             zIndex={82}
-            title={`Destino: ${selectedDestination.name}`}
+            draggable={!mapPickMode && Boolean(onDragDestinationMarker)}
+            onDragEnd={onDragDestinationMarker}
+            title={`Destino: ${selectedDestination.name} (arrastra para mover)`}
           >
-            <div className="flex flex-col items-center">
+            <div
+              data-pin-marker="destination"
+              className="flex flex-col items-center cursor-grab active:cursor-grabbing select-none touch-none"
+            >
               <div
                 className={`w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center shadow-xl border-2 border-white ${
                   minimalMap ? 'text-white' : 'text-teal-400'
@@ -1276,7 +1330,7 @@ export function BarranquillaPassengerMap({
                 : 'Arrastra para fijar tu destino'
             }
           >
-            <div className="flex flex-col items-center cursor-grab active:cursor-grabbing">
+            <div className="flex flex-col items-center cursor-grab active:cursor-grabbing select-none touch-none">
               <span
                 className={`mb-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-white shadow-lg border border-white whitespace-nowrap ${
                   mapPickMode === 'origin' ? 'bg-emerald-600' : 'bg-[#0D9488]'
@@ -1306,15 +1360,26 @@ export function BarranquillaPassengerMap({
           </MapItemMarker>
         )}
 
-        {/* User Current Location */}
-        <MapItemMarker useOverlay={minimalMap} position={userPosition} zIndex={70} title="Tu ubicación GPS">
-          <div className="relative flex items-center justify-center pointer-events-none">
+        {/* User Current Location (arrastrable para ajustar posición) */}
+        <MapItemMarker
+          useOverlay={minimalMap}
+          position={userPosition}
+          zIndex={70}
+          draggable={!mapPickMode && Boolean(onDragUserPosition)}
+          onDragEnd={onDragUserPosition}
+          title="Tu ubicación GPS (arrastra para mover)"
+        >
+          <div
+            data-pin-marker="user"
+            aria-label="Tu pin de ubicación, arrastra para moverlo en el mapa"
+            className="relative w-8 h-8 flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none group"
+          >
             {!minimalMap && (
-              <span className="w-7 h-7 rounded-full bg-[#0D9488]/25 animate-ping absolute" />
+              <span className="w-7 h-7 rounded-full bg-[#0D9488]/25 animate-ping absolute pointer-events-none" />
             )}
             <div
-              className={`w-3.5 h-3.5 rounded-full border-2 border-white shadow-md ${
-                minimalMap ? 'bg-slate-700' : 'bg-[#0D9488]'
+              className={`w-4 h-4 rounded-full border-2 border-white shadow-md ring-2 ring-slate-900/15 group-hover:scale-125 transition-transform ${
+                minimalMap ? 'bg-slate-800' : 'bg-[#0D9488]'
               }`}
             />
           </div>

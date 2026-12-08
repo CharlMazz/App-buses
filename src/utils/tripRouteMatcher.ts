@@ -614,13 +614,16 @@ function findTransferMatches(
     }
   }
 
-  return results.sort((a, b) => a.score - b.score).slice(0, 5);
+  return results
+    .sort((a, b) => a.originWalkMeters - b.originWalkMeters || a.score - b.score)
+    .slice(0, 5);
 }
 
 /**
  * Finds all bus routes that take a passenger from `origin` to `destination`.
- * Prioritizes direct routes within comfortable walking distance (<= 750 m at both ends),
- * expands to <= 1200 m if few direct routes match, and provides 1-transfer options if needed.
+ * Orders matching routes from closest to the user's position (`originWalkMeters`) to farthest,
+ * prioritizing direct routes within comfortable walking distance (<= 750 m at both ends),
+ * expanding to <= 1200 m if few direct routes match, and providing 1-transfer options if needed.
  */
 export function findTripRoutes(
   routes: CompanyRouteItem[],
@@ -638,10 +641,15 @@ export function findTripRoutes(
     evaluated.push(match);
   }
 
+  const byClosestToUser = (
+    a: Omit<DirectTripMatch, 'isExtendedWalk'>,
+    b: Omit<DirectTripMatch, 'isExtendedWalk'>
+  ) => a.originWalkMeters - b.originWalkMeters || a.score - b.score;
+
   // Tier 1: Comfortable walk (<= 750m from origin and <= 750m to destination)
   const comfortableDirect = evaluated
     .filter((m) => m.originWalkMeters <= 750 && m.destWalkMeters <= 750)
-    .sort((a, b) => a.score - b.score)
+    .sort(byClosestToUser)
     .map((m) => ({...m, isExtendedWalk: false}));
 
   if (comfortableDirect.length >= 3) {
@@ -655,7 +663,7 @@ export function findTripRoutes(
   // Tier 2: Moderate walk (<= 1150m from origin and <= 1150m to destination)
   const moderateDirect = evaluated
     .filter((m) => m.originWalkMeters <= 1150 && m.destWalkMeters <= 1150)
-    .sort((a, b) => a.score - b.score)
+    .sort(byClosestToUser)
     .map((m) => ({
       ...m,
       isExtendedWalk: m.originWalkMeters > 750 || m.destWalkMeters > 750,
@@ -677,7 +685,7 @@ export function findTripRoutes(
   const transfers = findTransferMatches(routes, origin, destination, 1000, 400);
   const extendedDirect = evaluated
     .filter((m) => m.originWalkMeters <= 2000 && m.destWalkMeters <= 2000)
-    .sort((a, b) => a.score - b.score)
+    .sort(byClosestToUser)
     .slice(0, 6)
     .map((m) => ({...m, isExtendedWalk: true}));
 

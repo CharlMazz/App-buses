@@ -27,7 +27,9 @@ import {
 import {INITIAL_FLEET_BUSES, formatCOP} from '../data/barranquillaTransit';
 import type {FleetBus, OperationalIncident, ScreenId} from '../types/transit';
 import {BarranquillaFleetMap} from './BarranquillaMaps';
+import {EfficiencyReport} from './EfficiencyReport';
 import {QuickAppNav} from './QuickAppNav';
+import {RouteAdministrationPanel} from './RouteAdministrationPanel';
 
 interface OperatorDashboardScreenProps {
   balance: number;
@@ -132,7 +134,7 @@ export function OperatorDashboardScreen({
   const navItems: Array<{id: OperatorNavTab; label: string; icon: React.ReactNode; badge?: number}> = [
     {id: 'overview', label: 'Visión General', icon: <LayoutDashboard className="w-4 h-4 text-teal-400" />},
     {id: 'fleet', label: 'Flota en Vivo', icon: <MapIcon className="w-4 h-4" />, badge: 148},
-    {id: 'routes', label: 'Rutas & Horarios', icon: <Route className="w-4 h-4" />},
+    {id: 'routes', label: 'Administración de Rutas', icon: <Route className="w-4 h-4 text-teal-400" />, badge: 5},
     {id: 'drivers', label: 'Conductores', icon: <BadgeCheck className="w-4 h-4" />},
     {id: 'revenue', label: 'Recaudo & Finanzas', icon: <CreditCard className="w-4 h-4" />},
     {id: 'analytics', label: 'Analítica Pasajeros', icon: <BarChart3 className="w-4 h-4" />},
@@ -199,9 +201,13 @@ export function OperatorDashboardScreen({
                     setSidebarOpen(false);
                     if (item.id === 'fleet') {
                       document.getElementById('fleetMapSection')?.scrollIntoView({behavior: 'smooth'});
+                    } else if (item.id === 'routes') {
+                      document.getElementById('routeAdministrationSection')?.scrollIntoView({behavior: 'smooth'});
+                    } else if (item.id === 'analytics') {
+                      document.getElementById('efficiencyReportSection')?.scrollIntoView({behavior: 'smooth'});
                     } else if (item.id === 'incidents') {
                       document.getElementById('incidentsSection')?.scrollIntoView({behavior: 'smooth'});
-                    } else if (item.id === 'drivers' || item.id === 'routes') {
+                    } else if (item.id === 'drivers') {
                       document.getElementById('fleetTableSection')?.scrollIntoView({behavior: 'smooth'});
                     }
                   }}
@@ -322,6 +328,29 @@ export function OperatorDashboardScreen({
 
         {/* Main Dashboard Content Grid */}
         <main className="p-4 md:p-6 lg:p-8 space-y-6 max-w-[1600px] mx-auto w-full">
+          {activeNav === 'routes' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-slate-400">
+                  Centro de Control <span aria-hidden="true">/</span>{' '}
+                  <span className="text-slate-200 font-medium">Administración de Rutas</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('overview')}
+                  className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-colors cursor-pointer"
+                >
+                  Volver a Visión General
+                </button>
+              </div>
+              <RouteAdministrationPanel
+                extraPax={extraPax}
+                onBroadcast={onBroadcast}
+                onActionFeedback={triggerFeedback}
+              />
+            </div>
+          )}
+
           {/* KPI Summary Cards Row */}
           <section
             aria-label="Métricas Principales de Operación"
@@ -555,6 +584,18 @@ export function OperatorDashboardScreen({
               </div>
             </div>
           </section>
+
+          {/* Route Administration Module (when in overview or other dashboard tabs) */}
+          {activeNav !== 'routes' && (
+            <RouteAdministrationPanel
+              extraPax={extraPax}
+              onBroadcast={onBroadcast}
+              onActionFeedback={triggerFeedback}
+            />
+          )}
+
+          {/* Route Daily Occupancy Efficiency Report (D3 Line Chart) */}
+          <EfficiencyReport extraPax={extraPax} onActionFeedback={triggerFeedback} />
 
           {/* Bottom Detailed Fleet Table */}
           <section

@@ -1,4 +1,5 @@
 import {
+  DRIVER_ROUTE_STOPS,
   INITIAL_FLEET_BUSES,
   INITIAL_ROUTE_CARDS,
   TRANSIT_STATIONS,
@@ -21,6 +22,18 @@ export type SelectedBusTarget =
       direction: 'ida' | 'regreso' | 'loop';
     };
 
+export interface BusOccupancyHistoryStop {
+  stopName: string;
+  occupancyPct: number;
+}
+
+export interface BusUpcomingStop {
+  stopName: string;
+  etaMinutes: number;
+  distanceMeters: number;
+  isPickupHighlight?: boolean;
+}
+
 export interface SelectedBusDetails {
   key: string;
   routeId: string | null;
@@ -39,6 +52,8 @@ export interface SelectedBusDetails {
   passengersCurrent: number;
   passengersCapacity: number;
   seatsAvailable: number;
+  occupancyHistory: BusOccupancyHistoryStop[];
+  upcomingStops: BusUpcomingStop[];
   etaMinutes: number;
   busDistanceMeters: number;
   pickupDistanceMeters: number;
@@ -151,6 +166,47 @@ function resolvePickupPointLabel(
   return 'Paradero sobre tu corredor cercano';
 }
 
+function buildOccupancyHistory(
+  stopNames: string[],
+  currentPct: number,
+  seed: number
+): BusOccupancyHistoryStop[] {
+  const clamp = (v: number) => Math.max(8, Math.min(98, Math.round(v)));
+  const d1 = ((seed % 11) - 5) * 2 - 8;
+  const d2 = ((seed % 7) - 3) * 2 - 3;
+  const d3 = ((seed % 5) - 2) * 2;
+  const pcts = [clamp(currentPct + d1), clamp(currentPct + d2), clamp(currentPct + d3)];
+  return stopNames.slice(0, 3).map((stopName, i) => ({
+    stopName,
+    occupancyPct: pcts[i] ?? currentPct,
+  }));
+}
+
+function buildRouteStopNames(
+  route: CompanyRouteItem,
+  direction: 'ida' | 'regreso' | 'loop'
+): string[] {
+  const cleanBarrios = route.barriosCubiertos.filter((b) => b.trim().length > 0);
+  const orderedBarrios =
+    direction === 'regreso' ? [...cleanBarrios].reverse() : cleanBarrios;
+  const startName =
+    direction === 'regreso' ? route.endPoint.name : route.startPoint.name;
+  const endName =
+    direction === 'regreso' ? route.startPoint.name : route.endPoint.name;
+
+  const list = [
+    startName,
+    ...orderedBarrios,
+    `Corredor ${route.corridor && !route.corridor.startsWith('Recorrido oficial') ? route.corridor : 'Principal'}`,
+    endName,
+  ].filter((name, index, arr) => name && arr.indexOf(name) === index);
+
+  while (list.length < 7) {
+    list.push(`Paradero ${list.length + 1} · ${route.code}`);
+  }
+  return list;
+}
+
 export interface NearbyCompanyBusEntry {
   route: CompanyRouteItem;
   liveBusPos: LatLng;
@@ -218,6 +274,33 @@ export function buildSelectedBusDetails(params: {
 
     const nextStation = findNearestStation(position);
 
+    const prevStopNames = isT01
+      ? ['Portal Norte', 'Joe Arroyo', 'Cra 46 · Cll 76']
+      : ['Circunvalar', 'Los Robles', 'Calle 70 · Cra 43'];
+
+    const occupancyHistory = buildOccupancyHistory(
+      prevStopNames,
+      occupancyPct,
+      hashSeed(card.busId)
+    );
+
+    const rawUpcoming = isT01
+      ? [
+          DRIVER_ROUTE_STOPS[3]?.name ?? 'Estación La Catorce',
+          DRIVER_ROUTE_STOPS[2]?.name ?? 'Esthercita Forero',
+          DRIVER_ROUTE_STOPS[4]?.name ?? 'Portal del Prado',
+          DRIVER_ROUTE_STOPS[6]?.name ?? 'Paseo Bolívar',
+        ]
+      : ['Esthercita Forero', 'Estación La Catorce', 'Calle 72 · Cra 48', 'Retorno Cra 46'];
+
+    const upcomingStops: BusUpcomingStop[] = rawUpcoming.map((stopName, i) => ({
+      stopName,
+      etaMinutes: Math.max(1, etaMinutes + i * 3),
+      distanceMeters: Math.max(80, busDistanceMeters + i * 480),
+      isPickupHighlight:
+        i === 0 || stopName.toLowerCase().includes(nearestStation.name.toLowerCase()),
+    }));
+
     return {
       key: target.code,
       routeId: matchedRoute?.id ?? null,
@@ -236,6 +319,8 @@ export function buildSelectedBusDetails(params: {
       passengersCurrent: paxCurrent,
       passengersCapacity: fleet.paxMax,
       seatsAvailable: Math.max(0, fleet.paxMax - paxCurrent),
+      occupancyHistory,
+      upcomingStops,
       etaMinutes,
       busDistanceMeters,
       pickupDistanceMeters,
@@ -259,6 +344,7 @@ export function buildSelectedBusDetails(params: {
   let position: LatLng;
   let unitLabel: string;
   let directionLabel: string;
+  let directionKey: 'ida' | 'regreso' | 'loop' = 'ida';
   let key: string;
   let seedKey: string;
   let precomputedEta: number | null = null;
@@ -275,6 +361,7 @@ export function buildSelectedBusDetails(params: {
     seedKey = key;
     unitLabel = `Unidad #${(hashSeed(route.id) % 5) + 1}`;
     directionLabel = route.returnPath.length >= 2 ? 'Ida + Vuelta' : 'Recorrido oficial';
+    directionKey = 'ida';
     activePath = route.path;
   } else {
     const fleetBus = routeBuses.find((b) => b.id === target.busId);
@@ -284,6 +371,7 @@ export function buildSelectedBusDetails(params: {
     key = target.busId;
     seedKey = `${route.id}-${target.unitNumber}`;
     unitLabel = `Bus #${target.unitNumber} de ${target.totalUnits}`;
+    directionKey = target.direction;
     directionLabel =
       target.direction === 'regreso'
         ? 'Sentido Vuelta'
@@ -331,6 +419,40 @@ export function buildSelectedBusDetails(params: {
       ? route.startPoint.name
       : route.endPoint.name;
 
+  const stopSequence = buildRouteStopNames(route, directionKey);
+  const pivot = (seed % Math.max(1, stopSequence.length - 4)) + 3;
+  const prevStops = [
+    stopSequence[(pivot - 3 + stopSequence.length) % stopSequence.length],
+    stopSequence[(pivot - 2 + stopSequence.length) % stopSequence.length],
+    stopSequence[(pivot - 1 + stopSequence.length) % stopSequence.length],
+  ];
+  const occupancyHistory = buildOccupancyHistory(prevStops, occupancyPct, seed);
+
+  const pickupShortName = resolvePickupPointLabel(
+    pickupPoint,
+    route.corridor,
+    originName,
+    route.barriosCubiertos
+  );
+
+  const upcomingStops: BusUpcomingStop[] = [0, 1, 2, 3].map((offset) => {
+    const idx = (pivot + offset) % stopSequence.length;
+    const stopName =
+      offset === 1 && pickupDistanceMeters <= 800 && originName
+        ? `Cerca de ${originName}`
+        : stopSequence[idx];
+    const stepEta =
+      offset === 0
+        ? Math.max(1, Math.min(etaMinutes, Math.max(1, etaMinutes - 1)))
+        : etaMinutes + (offset - 1) * 3 + (offset === 1 ? 0 : (seed % 2));
+    return {
+      stopName,
+      etaMinutes: Math.max(1, stepEta),
+      distanceMeters: Math.max(110, Math.round(busToPickupMeters * (0.65 + offset * 0.45))),
+      isPickupHighlight: offset === 1,
+    };
+  });
+
   return {
     key,
     routeId: route.id,
@@ -349,15 +471,12 @@ export function buildSelectedBusDetails(params: {
     passengersCurrent,
     passengersCapacity: capacity,
     seatsAvailable: Math.max(0, capacity - passengersCurrent),
+    occupancyHistory,
+    upcomingStops,
     etaMinutes,
     busDistanceMeters,
     pickupDistanceMeters,
-    pickupPointName: resolvePickupPointLabel(
-      pickupPoint,
-      route.corridor,
-      originName,
-      route.barriosCubiertos
-    ),
+    pickupPointName: pickupShortName,
     isCustomPickup,
     speedKmh,
     nextStopName,
